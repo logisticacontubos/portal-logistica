@@ -163,6 +163,7 @@ th{background:#8E1B5A}
 .lgk{font-size:12px;color:#8A857C;margin-top:14px;text-align:center}
 @media(max-width:380px){.kp{grid-template-columns:repeat(3,68px);gap:12px 14px}.key{width:68px;height:68px}}
 
+.vc{display:grid;gap:6px;height:230px;align-items:stretch;border-bottom:1px solid #e5e2da;padding:6px 2px 0}.vcb{display:flex;flex-direction:column;align-items:center;border:0;background:none;padding:0;cursor:pointer;font:inherit;min-width:0}.vcw{flex:1;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:0}.vcv{font-size:12.5px;font-weight:800;color:#5E0F33;margin-bottom:3px}.vcbar{display:block;width:72%;max-width:38px;border-radius:5px 5px 0 0}.vcb:hover .vcbar{filter:brightness(.9)}.vcl{font-size:11.5px;color:#6b665d;font-weight:700;margin:5px 0 4px}@media(max-width:600px){.vc{gap:2px}.vcv{font-size:10px}.vcl{font-size:10px}}
 .hbw.gp{margin-left:18px}.bar.sep{margin-top:12px;padding-top:12px;border-top:1px dashed #d9d4ca}
 .hcol{flex:1 1 0;min-width:0}.hbs{width:100%;justify-content:center}.hbw{flex:1 1 0;max-width:30px;min-width:0}.hbw .hb{width:100%}
 @media(max-width:600px){.hbw.gp{margin-left:5px}.hbs{gap:2px}.hcols{gap:6px}.hv{font-size:8.5px;letter-spacing:-.3px}.hl{font-size:10.5px;text-align:center}}
@@ -500,14 +501,25 @@ class Cond extends Base {
         function (g) { return g.e; }, function () { return '#F2B8C6'; }, function (g) { return mn(g.t) + ' (' + g.L.length + ')'; }, function (g) { oC(g.k + ' · ' + tit, 'Espera ' + mn(g.e) + ' · cargue/descargue ' + mn(g.o), g.L, self.byK(11)); },
         { v2: function (g) { return g.o; }, col2: '#8E1B5A', leg: [{ n: 'Espera', col: '#F2B8C6' }, { n: 'Cargue/descargue', col: '#8E1B5A' }], i: 'promedio en minutos · (vehículos)' })
     ];
-    var DN = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], HR = []; for (var h = 6; h <= 19; h++) HR.push([h, String(h)]);
-    var cnt = {}, tot = {};
-    L.forEach(function (i) { var r = D[i]; if (!r[3]) return; var hh = Number(r[3].slice(0, 2)); cnt[r[2] + '-' + hh] = (cnt[r[2] + '-' + hh] || 0) + 1; tot[hh] = (tot[hh] || 0) + 1; });
-    var pk = Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a]; }).slice(0, 2).map(function (x) { return x + ':00'; });
-    var grids = [this.heat('Llegadas por día y hora de ingreso', pk.length ? 'picos: ' + pk.join(' y ') : '', DN, HR,
-      function (ri, ci) { return cnt[ri + '-' + HR[ci][0]] || 0; },
-      function (ri, ci) { var hh = HR[ci][0]; oC('Llegadas · ' + DN[ri] + ' de ' + hh + ':00 a ' + hh + ':59', tit, L.filter(function (i) { return D[i][2] === ri && D[i][3] && Number(D[i][3].slice(0, 2)) === hh; })); },
-      'Más oscuro = más vehículos llegando. Sirve para ver las horas pico y programar personal.', 40, 0)];
+    var DN = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], tot = {}, hrOf = function (i) { return D[i][3] ? Number(D[i][3].slice(0, 2)) : null; };
+    L.forEach(function (i) { var hh = hrOf(i); if (hh !== null) tot[hh] = (tot[hh] || 0) + 1; });
+    var hrs = Object.keys(tot).map(Number), h0 = Math.min.apply(null, hrs.concat([6])), h1 = Math.max.apply(null, hrs.concat([19])), mxh = 0;
+    hrs.forEach(function (h) { mxh = Math.max(mxh, tot[h]); });
+    var ordH = hrs.slice().sort(function (a, b) { return tot[b] - tot[a] || a - b; });
+    var vcols = [];
+    for (var hh0 = h0; hh0 <= h1; hh0++) (function (hh) {
+      var v = tot[hh] || 0;
+      vcols.push({ l: String(hh), v: v ? String(v) : '', h: mxh ? Math.round(v / mxh * 100) : 0, col: v && v === mxh ? '#8E1B5A' : '#E3809F',
+        al: hh + ':00 a ' + hh + ':59 · ' + v + ' vehículos',
+        click: function () { if (v) oC('Llegadas de ' + hh + ':00 a ' + hh + ':59 · ' + tit, v + ' vehículos en el mes', L.filter(function (i) { return hrOf(i) === hh; }), function (a, b) { return D[a][0] - D[b][0] || D[a][1] - D[b][1]; }); } });
+    })(hh0);
+    var grids = [{ vc: true, t: 'Llegadas por hora de ingreso', nc: vcols.length,
+      i: ordH.length ? 'Hora con más llegadas: ' + ordH[0] + ':00 (' + tot[ordH[0]] + ')' + (ordH[1] !== undefined ? ' · le sigue ' + ordH[1] + ':00 (' + tot[ordH[1]] + ')' : '') : '',
+      cols: vcols, nt: 'Vehículos que llegaron en cada hora del día (6 = 6:00 a 6:59), sumando todo el mes. Toque una barra para ver cuáles fueron y su fecha.' }];
+    charts.push(this.bars('dow', 'Llegadas por día de la semana', this.group(L, function (i) { return DN[D[i][2]] || '—'; }),
+      function (g) { return g.L.length; }, function () { return '#D01148'; }, function (g) { return g.L.length + (g.L.length === 1 ? ' vehículo' : ' vehículos'); },
+      function (g) { oC('Llegadas de los ' + g.k + ' · ' + tit, g.L.length + ' vehículos en el mes', g.L, function (a, b) { return D[a][0] - D[b][0] || D[a][1] - D[b][1] || String(D[a][3] || '').localeCompare(String(D[b][3] || '')); }); },
+      { i: 'total del mes · toque un día' }));
     var gk = [
       this.gcard('Tiempo de espera promedio', S.esp, mn(S.esp), mt.cond_esp, 'Meta ≤ ' + mt.cond_esp + ' min', 'le', P.esp, mn(P.esp), 'n', 'Desde que el vehículo ingresa a planta hasta que entra al muelle.', kpis[4].click),
       this.gcard('Tiempo total en planta', S.tot, mn(S.tot), mt.cond_tot, 'Meta ≤ ' + mt.cond_tot + ' min', 'le', P.tot, mn(P.tot), 'n', 'Desde el ingreso hasta la salida. Es el KPI principal del proceso en el Resumen.', kpis[6].click),
@@ -683,13 +695,27 @@ class Rollos extends Base {
       this.bars('sol', 'Requisiciones por solicitante', this.group(S.RI, function (i) { return R[i][6]; }), function (g) { return g.L.length; }, function (g) { return self.col(g.k); }, function (g) { return g.L.length + ' · ' + g.L.reduce(function (a, i) { return a + R[i][4]; }, 0) + ' rollos'; }, function (g) { oR(g.k + ' · ' + tit, 'Requisiciones creadas', g.L); }),
       this.bars('dest', 'Requisiciones por destino', this.group(S.RI, function (i) { return R[i][8]; }), function (g) { return g.L.length; }, function (g) { return self.col(g.k); }, function (g) { return g.L.length + ' · ' + g.L.reduce(function (a, i) { return a + R[i][4]; }, 0) + ' rollos'; }, function (g) { oR(g.k + ' · ' + tit, 'Requisiciones creadas', g.L); })
     ];
-    var DN = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], HR = []; for (var h = 0; h < 24; h++) HR.push([h, String(h)]);
-    var hc = {}; S.EN.forEach(function (i) { var e = E[i]; if (!e[13]) return; var k = e[14] + '-' + Number(e[13].slice(0, 2)); hc[k] = (hc[k] || 0) + 1; });
-    var noche = S.EN.filter(function (i) { var hh = Number((E[i][13] || '12').slice(0, 2)); return hh >= 22 || hh < 6; }).length;
-    var grids = [this.heat('Rollos entregados por día y hora', 'noche (22:00–6:00): ' + f(noche) + ' rollos · ' + pc(this.ratio(noche, S.EN.length)), DN, HR,
-      function (ri, ci) { return hc[ri + '-' + ci] || 0; },
-      function (ri, ci) { oE('Entregas · ' + DN[ri] + ' de ' + ci + ':00 a ' + ci + ':59', tit, S.EN.filter(function (i) { return E[i][14] === ri && E[i][13] && Number(E[i][13].slice(0, 2)) === ci; })); },
-      'Muestra cómo se reparten las entregas entre turnos de día y de noche.', 40, 640)];
+    var DN = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], tot = {}, hrOf = function (i) { return E[i][13] ? Number(E[i][13].slice(0, 2)) : null; };
+    var esN = function (hh) { return hh >= 22 || hh < 6; }, srtE = function (a, b) { return E[a][0] - E[b][0] || E[a][1] - E[b][1] || String(E[a][13] || '').localeCompare(String(E[b][13] || '')); };
+    S.EN.forEach(function (i) { var hh = hrOf(i); if (hh !== null) tot[hh] = (tot[hh] || 0) + 1; });
+    var noche = S.EN.filter(function (i) { var hh = hrOf(i); return hh !== null && esN(hh); }).length;
+    var hrs = Object.keys(tot).map(Number), h0 = Math.min.apply(null, hrs.concat([5])), h1 = Math.max.apply(null, hrs.concat([22])), mxh = 0;
+    hrs.forEach(function (h) { mxh = Math.max(mxh, tot[h]); });
+    var ordH = hrs.slice().sort(function (a, b) { return tot[b] - tot[a] || a - b; });
+    var vcols = [];
+    for (var hh0 = h0; hh0 <= h1; hh0++) (function (hh) {
+      var v = tot[hh] || 0;
+      vcols.push({ l: String(hh), v: v ? String(v) : '', h: mxh ? Math.round(v / mxh * 100) : 0, col: esN(hh) ? '#8A8478' : v && v === mxh ? '#8E1B5A' : '#E3809F',
+        al: hh + ':00 a ' + hh + ':59 · ' + v + ' rollos' + (esN(hh) ? ' (noche)' : ''),
+        click: function () { if (v) oE('Entregas de ' + hh + ':00 a ' + hh + ':59 · ' + tit, v + ' rollos en el mes', S.EN.filter(function (i) { return hrOf(i) === hh; }), srtE); } });
+    })(hh0);
+    var grids = [{ vc: true, t: 'Rollos entregados por hora', nc: vcols.length,
+      i: ordH.length ? 'Hora con más entregas: ' + ordH[0] + ':00 (' + f(tot[ordH[0]]) + ')' + (ordH[1] !== undefined ? ' · le sigue ' + ordH[1] + ':00 (' + f(tot[ordH[1]]) + ')' : '') : '',
+      cols: vcols, nt: 'Rollos entregados en cada hora del día, sumando todo el mes. En gris el turno de noche (22:00–6:00): ' + f(noche) + ' rollos · ' + pc(this.ratio(noche, S.EN.length)) + '. Toque una barra para ver los rollos y su fecha.' }];
+    charts.push(this.bars('dowr', 'Rollos entregados por día de la semana', this.group(S.EN, function (i) { return DN[E[i][14]] || '—'; }),
+      function (g) { return g.L.length; }, function () { return '#D01148'; }, function (g) { return f(g.L.length) + ' rollos'; },
+      function (g) { oE('Entregas de los ' + g.k + ' · ' + tit, g.L.length + ' rollos en el mes', g.L, srtE); },
+      { i: 'total del mes · toque un día' }));
     // gestión
     var gk = [
       this.gcard('Captura automática', S.cap, pc(S.cap), mt.rol_cap, 'Meta ≥ ' + mt.rol_cap + '%', 'ge', P.cap, pc(P.cap), 'pct', 'Rollos registrados con escaneo o foto, no digitados a mano.', kpis[7].click),
@@ -1621,6 +1647,12 @@ var V = {
       return '<div class="' + c.cls + '"><div class="ct"><span>' + esc(c.t) + '</span><i>' + esc(c.i) + '</i></div>' + (c.hasLeg ? V.leg(c.leg) : '') + c.items.map(V.bar).join('') + (c.empty ? '<div class="vac">Sin datos con estos filtros</div>' : '') + (c.hasMore ? '<button class="mas" onclick="' + on(c.tog) + '">' + esc(c.more) + '</button>' : '') + (c.nt ? '<div class="nt">' + esc(c.nt) + '</div>' : '') + '</div>';
     }).join('') + '</div>';
     (v.grids || []).forEach(function (g) {
+      if (g.vc) {
+        h += '<div class="card"><div class="ct"><span>' + esc(g.t) + '</span><i>' + esc(g.i) + '</i></div><div class="vc" style="grid-template-columns:repeat(' + g.nc + ',minmax(0,1fr))">' +
+          g.cols.map(function (c) { return '<button class="vcb" aria-label="' + ats(c.al) + '" title="' + ats(c.al) + '" onclick="' + on(c.click) + '"><span class="vcw"><span class="vcv">' + esc(c.v) + '</span><span class="vcbar" style="height:' + (c.h * 0.82) + '%;background:' + c.col + '"></span></span><span class="vcl">' + esc(c.l) + '</span></button>'; }).join('') +
+          '</div><div class="nt">' + esc(g.nt) + '</div></div>';
+        return;
+      }
       var cols = 'grid-template-columns:' + g.lw + 'px repeat(' + g.nc + ',minmax(0,1fr))';
       h += '<div class="card"><div class="ct"><span>' + esc(g.t) + '</span><i>' + esc(g.i) + '</i></div><div class="scr"><div style="min-width:' + (g.minw || 0) + 'px"><div class="gr" style="' + cols + '"><span></span>' + g.cols.map(function (c) { return '<span class="gh">' + esc(c) + '</span>'; }).join('') + '</div>' +
         g.rows.map(function (r) { return '<div class="gr" style="' + cols + ';margin-top:3px"><span class="gl">' + esc(r.n) + '</span>' + r.cells.map(function (c) { return '<button class="gc" style="background:' + c.bg + ';color:' + c.fg + '" aria-label="' + ats(c.al) + '" title="' + ats(c.al) + '" onclick="' + on(c.click) + '">' + esc(c.t) + '</button>'; }).join('') + '</div>'; }).join('') + '</div></div><div class="nt">' + esc(g.nt) + '</div></div>';
