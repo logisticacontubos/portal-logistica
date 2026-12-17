@@ -248,7 +248,7 @@ class Base {
     groups.sort(function (a, b) { return valFn(b) - valFn(a); });
     var mx = 1; groups.forEach(function (g) { mx = Math.max(mx, valFn(g) + (opt.v2 ? opt.v2(g) : 0)); });
     if (opt.max) mx = opt.max;
-    var ex = !!this.state.exp[id];
+    var ex = !!this.state.exp[id] || !!opt.all;
     var items = groups.slice(0, ex ? groups.length : 10).map(function (g) {
       var pl = opt.pill ? opt.pill(g) : null;
       return { n: opt.lbl ? opt.lbl(g) : g.k, v: subFn(g), w: Math.max(opt.v2 ? 0 : 2, valFn(g) / mx * 100).toFixed(1), col: colFn(g), w2: opt.v2 ? (opt.v2(g) / mx * 100).toFixed(1) : '0', col2: opt.col2 || 'transparent', click: function () { clickFn(g); }, mw: opt.meta !== undefined && opt.meta !== null ? (opt.meta / mx * 100).toFixed(1) : '', pt: pl ? pl.t : '', pc: pl ? pl.c : '' };
@@ -256,7 +256,7 @@ class Base {
     var rest = groups.length - 10;
     return {
       t: t, i: opt.i || (groups.length + ' en total'), cls: opt.full ? 'card full' : 'card', items: items, empty: !groups.length,
-      hasLeg: !!opt.leg, leg: opt.leg || [], nt: opt.nt || '', hasMore: rest > 0,
+      hasLeg: !!opt.leg, leg: opt.leg || [], nt: opt.nt || '', hasMore: rest > 0 && !opt.all,
       more: ex ? '▴ Ver menos (solo los 10 primeros)' : '▾ Ver los ' + rest + ' restantes',
       tog: function () { var e = Object.assign({}, self.state.exp); e[id] = !ex; self.setState({ exp: e }); }
     };
@@ -419,7 +419,7 @@ class Base {
       tabs: tabs, aviso: aviso, avisoCls: avisoCls, exclTxt: exclTxt, verExcl: verExcl,
       isMes: s.tab === 'mes', isHist: s.tab === 'hist', isGest: s.tab === 'gest',
       fRows: fRows, hayFil: B.hayFil, quitar: B.quitar,
-      kpis: B.kpis, charts: B.charts, grids: B.grids || [], mTables: B.mTables || [],
+      top: B.top || [], kpis: B.kpis, charts: B.charts, grids: B.grids || [], mTables: B.mTables || [],
       lc: lc, lcm: lcm, cMetChips: cMetChips, cNone: !CMP.length, cNoneTxt: cNoneTxt, cBars: cBars, cMore: cMore, cTog: cTog, cMeta: cMeta, cCols: cCols, cRows: cRows, cHead: cHead, cTitle: cTitle, cVarHead: cVarHead, gmCols: gmCols, gmRows: gmRows, gmTitle: gmTitle, hEmpty: !ms.length, hOk: ms.length > 0, hk: H.kpis, hCols: hCols, hRows: hRows, hHead: ms.map(function (m) { return self.lbl(m) + (m === self.CURSO ? ' (en curso)' : ''); }),
       hTitle: met.n + (CMP.length ? ' · ' + series.n : ''),
       gTitle: 'Indicadores de gestión · ' + this.ML[s.mes] + ' ' + this.Y(s.mes) + ' · ' + B.empN + (this.hasPrev() ? ' · comparado con ' + this.ML[this.prev(s.mes)].toLowerCase() : ''), gk: B.gk, gTables: B.gTables || [],
@@ -1132,9 +1132,13 @@ class Imp extends Base {
     gR.forEach(function (g) { g.ent = g.L.reduce(function (a, i) { return a + R[i][10]; }, 0); g.dev = g.L.reduce(function (a, i) { return a + R[i][11]; }, 0); g.neto = g.ent - g.dev; });
     var recG = this.group(S.RI, function (i) { return R[i][9]; });
     recG.forEach(function (g) { g.ent = g.L.reduce(function (a, i) { return a + R[i][10]; }, 0); g.dev = g.L.reduce(function (a, i) { return a + R[i][11]; }, 0); });
+    var gRp = gR.filter(function (g) { return g.neto > 0; }), gRn = gR.filter(function (g) { return g.neto <= 0 && (g.ent || g.dev); });
+    var top = [
+      this.bars('ref', 'Consumo neto por referencia', gRp, function (g) { return g.neto; }, function () { return '#D01148'; }, function (g) { return kg(g.neto) + ' · ' + g.L.length + ' req. · dev. ' + pc(self.ratio(g.dev, g.ent)); }, function (g) { oR(g.k + ' · ' + tit, 'Requisiciones de la referencia', g.L, byDev); },
+        { v2: function (g) { return g.dev; }, col2: '#F2B8C6', leg: [{ n: 'Consumo neto', col: '#D01148' }, { n: 'Devuelto', col: '#F2B8C6' }], i: gRp.length + ' referencias con consumo · total ' + kg(S.neto), all: true, full: true,
+          nt: 'Consumo neto = kg entregados − kg devueltos en el mes. Toque una referencia para ver sus requisiciones.' + (gRn.length ? ' No se muestran las que devolvieron más de lo entregado en el mes: ' + gRn.map(function (g) { return g.k.replace(/^IMPRESO /, '') + ' ' + kg(g.neto); }).join(', ') + '.' : '') })
+    ];
     var charts = [
-      this.bars('ref', 'Consumo neto por referencia', gR, function (g) { return g.neto; }, function () { return '#D01148'; }, function (g) { return kg(g.neto) + ' · dev. ' + pc(self.ratio(g.dev, g.ent)); }, function (g) { oR(g.k + ' · ' + tit, 'Requisiciones de la referencia', g.L, byDev); },
-        { v2: function (g) { return g.dev; }, col2: '#F2B8C6', leg: [{ n: 'Consumo neto', col: '#D01148' }, { n: 'Devuelto', col: '#F2B8C6' }], i: gR.length + ' referencias con movimiento' }),
       this.bars('rec', 'Entregado por receptor en producción', recG, function (g) { return g.ent; }, function (g) { return self.col(g.k); }, function (g) { return kg(g.ent) + ' · ' + g.L.length + ' req. · dev. ' + pc(self.ratio(g.dev, g.ent)); }, function (g) { oR(g.k + ' · ' + tit, 'Requisiciones recibidas', g.L, byDev); })
     ];
     var refN = {}; gR.forEach(function (g) { refN[g.L.length ? R[g.L[0]][3] : ''] = g; });
@@ -1162,7 +1166,7 @@ class Imp extends Base {
     });
     var LT = this.lotes().filter(function (l) { return l[0] === K.lote; })[0] || [];
     var gTables = [this.table('dif', 'Diferencias del corte general ' + K.lote + ' por referencia', (LT[2] ? 'finalizado el ' + LT[2].split('-').reverse().join('/') : 'en progreso') + (LT[4] ? ' · inició ' + LT[4] : '') + ' · positivo = había más físico', ['Referencia', 'Sistema kg', 'Contado kg', 'Diferencia', '%', 'Estado'], difRows)];
-    return { fRows: fRows, hayFil: hayFil, quitar: quitar, kpis: kpis, charts: charts, grids: [], mTables: mTables, gk: gk, gTables: gTables, empN: empN };
+    return { fRows: fRows, hayFil: hayFil, quitar: quitar, top: top, kpis: kpis, charts: charts, grids: [], mTables: mTables, gk: gk, gTables: gTables, empN: empN };
   }
   hist(ms) {
     var self = this, R = this.D.R, f = function (n, d) { return self.fmt(n, d); };
@@ -1209,7 +1213,7 @@ class Imp extends Base {
   cmpOpen(t, pred) { var st = this.stats(this.state.mes, pred); this.openM(t, 'Requisiciones', 'r', st.RI); }
   keyOf(k, i) { return k === 'r' ? this.D.R[i][0] : k === 'g' ? this.D.G[i][0] : this.D.C[i][7]; }
   rowYm(k, i) { return k === 'r' ? this.D.R[i][1] : k === 'g' ? this.D.G[i][1] : null; }
-  lotes() { return (this.D.L || []).slice().sort(function (a, b) { return String(b[2] || '9').localeCompare(String(a[2] || '9')); }); }
+  lotes() { return (this.D.L || []).filter(function (l) { return !/anulad/i.test(String(l[1] || '')); }).sort(function (a, b) { return String(b[2] || '9').localeCompare(String(a[2] || '9')); }); }
   loteSel() {
     var s = this.state, L = this.lotes(), self = this;
     if (s.lote && L.some(function (l) { return l[0] === s.lote; })) return s.lote;
@@ -1223,11 +1227,15 @@ class Imp extends Base {
   resumen() {
     var s = this.state, S = this.stats(s.mes), K = this.corte(), mt = this.metas, f = this.fmt.bind(this);
     var P = this.hasPrev() ? this.stats(this.prev(s.mes)) : null, sinM = mt.imp_pdev === null || mt.imp_pdev === undefined;
-    return { t: 'Control de impresos', sub: 'Solo Contubos · solo impresos', kt: 'Entregadas el mismo día', v: this.pc(S.mismo), sm: this.sem(S.mismo, mt.imp_mismo, 'ge'),
-      x: P && P.n ? this.vr(S.mismo, P.mismo, 'pct', 'up', 'vs ' + this.MN[this.prev(s.mes)] + '. (' + this.pc(P.mismo) + ')') : { t: 'sin mes anterior para comparar', c: 'vn' },
-      det: 'Meta ≥ ' + mt.imp_mismo + '% · ' + S.n + ' requisiciones · consumo neto ' + f(S.neto, 0) + ' kg',
-      sec: [[this.sem(K.ptol, mt.imp_tol, 'ge').c, 'Exactitud corte (±' + mt.imp_tolpct + '%)', this.pc(K.ptol) + ' · meta ≥' + mt.imp_tol + '%'], [this.sem(K.pabs, mt.imp_abs, 'le').c, 'Diferencia / stock', this.pc(K.pabs) + ' · meta ≤' + mt.imp_abs + '%'], [sinM ? 'pill na' : this.sem(S.pdev, mt.imp_pdev, 'le').c, '% devolución', this.pc(S.pdev) + (sinM ? ' · sin meta' : ' · meta ≤' + mt.imp_pdev + '%')]],
-      main: [['Mismo día (%)', S.mismo, mt.imp_mismo, 'ge'], ['Exactitud corte (%)', K.ptol, mt.imp_tol, 'ge'], ['Diferencia/stock (%)', K.pabs, mt.imp_abs, 'le'], ['Consumo neto (kg)', S.neto, null, 'n']] };
+    var R = this.D.R, ref = {};
+    S.RI.forEach(function (i) { var k = R[i][4]; ref[k] = (ref[k] || 0) + R[i][10] - R[i][11]; });
+    var top3 = Object.keys(ref).filter(function (k) { return ref[k] > 0; }).sort(function (a, b) { return ref[b] - ref[a]; }).slice(0, 3)
+      .map(function (k) { return k.replace(/^IMPRESO /, '') + ' ' + f(ref[k], 0) + ' kg'; });
+    return { t: 'Control de impresos', sub: 'Solo Contubos · solo impresos', kt: 'Consumo neto del mes', v: f(S.neto, 1) + ' kg', sm: { t: 'Consumo', c: 'pill na', v: 'vna' },
+      x: P && P.n ? this.vr(S.neto, P.neto, 'n', 'n', 'vs ' + this.MN[this.prev(s.mes)] + '. (' + f(P.neto, 0) + ' kg)') : { t: 'sin mes anterior para comparar', c: 'vn' },
+      det: (top3.length ? 'Más consumidas: ' + top3.join(' · ') : 'Sin consumo en el mes') + ' · ' + S.n + ' requisiciones',
+      sec: [[this.sem(S.mismo, mt.imp_mismo, 'ge').c, 'Entregadas el mismo día', this.pc(S.mismo) + ' · meta ≥' + mt.imp_mismo + '%'], [this.sem(K.ptol, mt.imp_tol, 'ge').c, 'Exactitud corte (±' + mt.imp_tolpct + '%)', this.pc(K.ptol) + ' · meta ≥' + mt.imp_tol + '%'], [this.sem(K.pabs, mt.imp_abs, 'le').c, 'Diferencia / stock', this.pc(K.pabs) + ' · meta ≤' + mt.imp_abs + '%'], [sinM ? 'pill na' : this.sem(S.pdev, mt.imp_pdev, 'le').c, '% devolución', this.pc(S.pdev) + (sinM ? ' · sin meta' : ' · meta ≤' + mt.imp_pdev + '%')]],
+      main: [['Consumo neto (kg)', S.neto, null, 'n'], ['Mismo día (%)', S.mismo, mt.imp_mismo, 'ge'], ['Exactitud corte (%)', K.ptol, mt.imp_tol, 'ge'], ['Diferencia/stock (%)', K.pabs, mt.imp_abs, 'le']] };
   }
   kinds() { return { r: this.D.R.length, g: this.D.G.length, c: this.D.C.length }; }
   exportIds(m) { var a = [], b = []; this.D.R.forEach(function (r, i) { if (r[1] === m) a.push(i); }); this.D.G.forEach(function (r, i) { if (r[1] === m) b.push(i); }); return { r: a, g: b }; }
@@ -1641,6 +1649,10 @@ var V = {
   },
   tabMes: function (v) {
     var h = '<div class="ks noprint" style="margin:2px">Toque cualquier tarjeta, barra, celda o fila para ver los registros.</div>';
+    var chCard = function (c) {
+      return '<div class="' + c.cls + '"><div class="ct"><span>' + esc(c.t) + '</span><i>' + esc(c.i) + '</i></div>' + (c.hasLeg ? V.leg(c.leg) : '') + c.items.map(V.bar).join('') + (c.empty ? '<div class="vac">Sin datos con estos filtros</div>' : '') + (c.hasMore ? '<button class="mas" onclick="' + on(c.tog) + '">' + esc(c.more) + '</button>' : '') + (c.nt ? '<div class="nt">' + esc(c.nt) + '</div>' : '') + '</div>';
+    };
+    (v.top || []).forEach(function (c) { h += chCard(c); });
     h += '<div class="g4">' + v.kpis.map(function (k) { return '<button class="k" onclick="' + on(k.click) + '"><span class="kt">' + esc(k.t) + '</span><span class="kv">' + esc(k.v) + '</span><span class="ks">' + esc(k.s) + '</span><span class="' + k.vc + '">' + esc(k.vt) + '</span></button>'; }).join('') + '</div>';
     h += V.cmpCard(v, false);
     h += '<div class="g2">' + v.charts.map(function (c) {
